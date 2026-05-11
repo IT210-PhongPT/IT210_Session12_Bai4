@@ -1,0 +1,101 @@
+PHẦN 1 - PHÂN TÍCH: Spring Boot quản lý Default Properties như thế nào?
+-----------------------------------------------------------
+
+1. CƠ CHẾ HOẠT ĐỘNG
+
+Spring Boot có một hệ thống cấu hình phân tầng (layered configuration).
+Khi khởi động, Spring Boot đọc cấu hình theo thứ tự ưu tiên từ thấp đến cao:
+
+  Thứ tự  | Nguồn cấu hình
+  --------|-------------------------------------------------------
+    1      | Default Properties (giá trị mặc định trong Spring Boot)
+    2      | application.properties / application.yml trong classpath
+    3      | application-{profile}.properties (Dev, Prod, v.v.)
+    4      | Biến môi trường hệ điều hành (Environment Variables)
+    5      | Tham số dòng lệnh: java -jar app.jar --server.port=9090
+
+  Nguồn có số thứ tự CAO HƠN sẽ GHI ĐÈ lên nguồn thấp hơn.
+  => Đây là lý do ta có thể override port mà không sửa code.
+
+
+2. DEFAULT PROPERTIES LÀ GÌ?
+
+Spring Boot định nghĩa sẵn hàng trăm giá trị mặc định, ví dụ:
+  - server.port                 = 8080  (port mặc định Embedded Tomcat)
+  - server.servlet.context-path = /     (context path gốc)
+  - spring.datasource.driver    = (tự detect theo DB trong classpath)
+  - logging.level.root          = INFO
+  - spring.mvc.format.date      = (ISO 8601)
+
+Các giá trị này nằm trong file spring-boot-autoconfigure-x.x.x.jar
+bên trong, tại: META-INF/spring/additional-spring-configuration-metadata.json
+
+
+3. TÌM DANH SÁCH CẤU HÌNH Ở ĐÂU?
+
+Cách 1 - Tài liệu chính thức (ĐẦY ĐỦ NHẤT):
+  https://docs.spring.io/spring-boot/appendix/application-properties/index.html
+  Liệt kê toàn bộ ~1000+ properties với mô tả và giá trị mặc định.
+
+Cách 2 - Spring Initializr gợi ý tự động:
+  IntelliJ IDEA tự động gợi ý (Ctrl+Space) khi gõ trong
+  application.properties nếu đã thêm spring-boot-starter.
+
+Cách 3 - Actuator /actuator/env endpoint:
+  Thêm spring-boot-starter-actuator vào dependencies, truy cập
+  http://localhost:8080/actuator/env để xem toàn bộ cấu hình
+  đang áp dụng và nguồn gốc của từng giá trị.
+
+
+===========================================================
+PHẦN 2 - THỰC THI
+===========================================================
+
+FILE: src/main/resources/application.properties
+-------------------------------------------------
+
+  # ==========================================
+  # Cấu hình Server - Hệ thống Xét nghiệm
+  # ==========================================
+
+  # 1. Đổi port từ 8080 (mặc định) sang 8081
+  server.port=8081
+
+  # 2. Đặt context-path gốc cho toàn bộ ứng dụng
+  server.servlet.context-path=/api/v1
+
+  # Tên ứng dụng
+  spring.application.name=LaboratorySystem
+
+
+KẾT QUẢ SAU KHI CẤU HÌNH:
+
+  Trước khi cấu hình:
+    http://localhost:8080/patients       <- port mặc định, không có context-path
+
+  Sau khi cấu hình:
+    http://localhost:8081/api/v1/patients  <- port 8081, có context-path /api/v1
+
+
+LOG KHỞI ĐỘNG XÁC NHẬN:
+
+  INFO - Tomcat started on port 8081 (http) with context path '/api/v1'
+  INFO - Started LaboratorySystem in 2.341 seconds
+
+
+CÁCH OVERRIDE PORT MÀ KHÔNG SỬA FILE (KHÔNG CAN THIỆP VÀO DỰ ÁN):
+
+  Option 1 - Tham số dòng lệnh (ưu tiên cao nhất):
+    java -jar laboratory-system.jar --server.port=8082
+
+  Option 2 - Biến môi trường (phù hợp cho Docker/CI-CD):
+    Trên Linux/Mac:  export SERVER_PORT=8082
+    Trên Windows:    set SERVER_PORT=8082
+    Sau đó chạy:     java -jar laboratory-system.jar
+
+  Option 3 - Profile riêng cho từng môi trường:
+    application-dev.properties  -> server.port=8081
+    application-prod.properties -> server.port=443
+    Kích hoạt: java -jar app.jar --spring.profiles.active=prod
+
+===========================================================
